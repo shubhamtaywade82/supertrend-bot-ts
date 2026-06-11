@@ -1,6 +1,7 @@
 import { BinanceFuturesClient } from 'binance-client-js';
 import WebSocket from 'ws';
 import { config } from '../config';
+import { logger } from '../logger';
 
 export interface Candle {
   open: number;
@@ -23,6 +24,7 @@ export class BinanceAdapter {
       apiSecret: config.apiSecret,
       testnet: config.testnet,
     });
+    logger.info({ pair: config.pair, leverage: config.leverage }, 'Binance adapter initialized');
   }
 
   async init(): Promise<void> {
@@ -31,6 +33,7 @@ export class BinanceAdapter {
 
   async fetchKlines(limit: number): Promise<Candle[]> {
     const raw: (string | number)[][] = await this.client.getKlines(config.pair, config.interval, { limit });
+    logger.debug({ klinesCount: raw.length }, 'Fetched klines');
     return raw.map((k) => ({
       open: parseFloat(String(k[1])),
       high: parseFloat(String(k[2])),
@@ -55,6 +58,7 @@ export class BinanceAdapter {
   }
 
   async marketLong(qty: number): Promise<void> {
+    logger.info({ side: 'BUY', qty }, 'Creating order');
     await this.client.createOrder({
       pair: config.pair,
       side: 'BUY',
@@ -64,6 +68,7 @@ export class BinanceAdapter {
   }
 
   async marketShort(qty: number): Promise<void> {
+    logger.info({ side: 'SELL', qty }, 'Creating order');
     await this.client.createOrder({
       pair: config.pair,
       side: 'SELL',
@@ -74,7 +79,10 @@ export class BinanceAdapter {
 
   async closePosition(): Promise<void> {
     const pos = await this.getPosition();
-    if (pos.size === 0) return;
+    if (pos.size === 0) {
+      logger.warn('No open position to close');
+      return;
+    }
     await this.client.createOrder({
       pair: config.pair,
       side: pos.side === 'LONG' ? 'SELL' : 'BUY',
@@ -85,6 +93,7 @@ export class BinanceAdapter {
   }
 
   subscribeCandles(): WebSocket {
+    logger.info('Candle stream subscribed');
     return this.client.wsSubscribeCandles(config.pair, config.interval);
   }
 }

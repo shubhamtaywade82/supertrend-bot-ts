@@ -1,6 +1,7 @@
 import { BinanceAdapter, Candle } from '../exchange/binanceAdapter';
 import { SignalEmitter, SignalType } from '../optimizer/signalEmitter';
 import { config } from '../config';
+import { logger } from '../logger';
 import WebSocket from 'ws';
 
 export class TradingEngine {
@@ -18,12 +19,12 @@ export class TradingEngine {
   }
 
   async warmup(): Promise<void> {
-    console.log(`Warming up with ${config.warmupCandles} candles...`);
+    logger.info(`Warming up with ${config.warmupCandles} candles...`);
     const klines = await this.exchange.fetchKlines(config.warmupCandles);
     for (const k of klines) {
       this.signalEmitter.updateSilent(k);
     }
-    console.log('Warm-up complete.');
+    logger.info('Warm-up complete');
   }
 
   start(): void {
@@ -40,6 +41,7 @@ export class TradingEngine {
             close: parseFloat(data.k.c),
           };
           this.lastClose = candle.close;
+          logger.debug({ candle }, 'Processing closed candle');
           this.signalEmitter.update(candle);
         }
       } catch (err) {
@@ -47,7 +49,7 @@ export class TradingEngine {
       }
     });
 
-    console.log('Trading engine started. Listening for candles...');
+    logger.info('Trading engine started');
   }
 
   stop(): void {
@@ -60,11 +62,11 @@ export class TradingEngine {
       this.reconnectTimer = null;
     }
     this.signalEmitter.removeAllListeners('signal');
-    console.log('Trading engine stopped.');
+    logger.info('Trading engine stopped');
   }
 
   private async handleSignal(signal: SignalType): Promise<void> {
-    console.log(`Signal event: ${signal}`);
+    logger.info({ signal }, 'Signal received');
     try {
       if (signal === 'LONG') {
         if (this.currentPosition === 'SHORT') {
@@ -74,8 +76,12 @@ export class TradingEngine {
           const price = this.lastClose;
           const qty = await this.calculateQuantity(price);
           if (qty > 0) {
+            logger.info({ side: 'LONG', qty, price }, 'Placing market order');
             await this.exchange.marketLong(qty);
             this.currentPosition = 'LONG';
+            logger.info({ side: 'LONG' }, 'Position opened');
+          } else {
+            logger.warn('Zero quantity calculated, skipping order');
           }
         }
       } else if (signal === 'SHORT') {
@@ -86,8 +92,12 @@ export class TradingEngine {
           const price = this.lastClose;
           const qty = await this.calculateQuantity(price);
           if (qty > 0) {
+            logger.info({ side: 'SHORT', qty, price }, 'Placing market order');
             await this.exchange.marketShort(qty);
             this.currentPosition = 'SHORT';
+            logger.info({ side: 'SHORT' }, 'Position opened');
+          } else {
+            logger.warn('Zero quantity calculated, skipping order');
           }
         }
       } else if (signal === 'AVOID') {
@@ -97,7 +107,7 @@ export class TradingEngine {
         }
       }
     } catch (err) {
-      console.error('Order error:', err);
+      logger.error({ err }, 'Order error');
     }
   }
 

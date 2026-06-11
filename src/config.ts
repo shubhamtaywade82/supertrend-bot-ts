@@ -31,6 +31,7 @@ export interface Config {
   gridSize: number;
   warmupCandles: number;
   testnet: boolean;
+  logLevel: string;
   apiKey: string;
   apiSecret: string;
 }
@@ -50,6 +51,7 @@ export const config: Config = {
   gridSize: parseIntSafe(process.env.GRID_SIZE, 10),
   warmupCandles: parseIntSafe(process.env.WARMUP_CANDLES, 500),
   testnet: (process.env.TESTNET || 'true') === 'true',
+  logLevel: process.env.LOG_LEVEL || (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
   apiKey: process.env.BINANCE_API_KEY || '',
   apiSecret: process.env.BINANCE_SECRET_KEY || '',
 };

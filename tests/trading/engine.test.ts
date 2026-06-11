@@ -2,6 +2,16 @@ import { BinanceAdapter } from '../../src/exchange/binanceAdapter';
 import { SignalEmitter } from '../../src/optimizer/signalEmitter';
 import { TradingEngine } from '../../src/trading/engine';
 
+jest.mock('../../src/logger', () => ({
+  logger: {
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+    debug: jest.fn(),
+    fatal: jest.fn(),
+  },
+}));
+
 const mockFetchKlines = jest.fn();
 const mockAccountEquity = jest.fn();
 const mockMarketLong = jest.fn();
@@ -171,7 +181,7 @@ describe('TradingEngine', () => {
     });
 
     it('logs error when marketLong rejects', async () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const { logger } = require('../../src/logger');
       mockMarketLong.mockRejectedValue(new Error('API error'));
       mockFetchKlines.mockResolvedValue([{ close: 105 }]);
       mockAccountEquity.mockResolvedValue(10000);
@@ -179,12 +189,11 @@ describe('TradingEngine', () => {
       (engine as any).currentPosition = null;
       await (engine as any).handleSignal('LONG');
 
-      expect(consoleErrorSpy).toHaveBeenCalled();
-      consoleErrorSpy.mockRestore();
+      expect(logger.error).toHaveBeenCalled();
     });
 
     it('logs error when marketShort rejects', async () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const { logger } = require('../../src/logger');
       mockMarketShort.mockRejectedValue(new Error('API error'));
       mockFetchKlines.mockResolvedValue([{ close: 105 }]);
       mockAccountEquity.mockResolvedValue(10000);
@@ -192,8 +201,7 @@ describe('TradingEngine', () => {
       (engine as any).currentPosition = null;
       await (engine as any).handleSignal('SHORT');
 
-      expect(consoleErrorSpy).toHaveBeenCalled();
-      consoleErrorSpy.mockRestore();
+      expect(logger.error).toHaveBeenCalled();
     });
 
     it('AVOID: closes any open position', async () => {

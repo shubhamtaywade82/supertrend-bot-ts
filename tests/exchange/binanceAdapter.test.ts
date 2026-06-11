@@ -1,4 +1,36 @@
+jest.mock('../../src/config', () => ({
+  config: {
+    symbol: 'BTCUSDT',
+    pair: 'B-BTC_USDT',
+    interval: '5m',
+    leverage: 1,
+    positionSizePct: 0.01,
+    metric: 'win_rate',
+    tradeWindow: 150,
+    lengthStart: 5,
+    lengthStep: 1,
+    multStart: 1.0,
+    multStep: 0.1,
+    gridSize: 10,
+    warmupCandles: 500,
+    testnet: true,
+    apiKey: '',
+    apiSecret: '',
+    logLevel: 'info',
+  },
+}));
+
 import { BinanceAdapter, Candle } from '../../src/exchange/binanceAdapter';
+
+jest.mock('../../src/logger', () => ({
+  logger: {
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+    debug: jest.fn(),
+    fatal: jest.fn(),
+  },
+}));
 
 // Mock the binance-client-js module
 const mockSetLeverage = jest.fn().mockResolvedValue(undefined);
